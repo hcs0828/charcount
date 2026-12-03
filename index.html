@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>글자수 세기 - 공백 포함·제외, 바이트, 원고지 매수 계산</title>
+<meta name="description" content="자기소개서·블로그·과제용 글자수 세기. 공백 포함/제외 글자수, 바이트(한글 2byte·3byte), 원고지 매수, 읽는 시간을 실시간으로 계산합니다. 입력한 글은 서버로 전송되지 않습니다.">
+<meta name="keywords" content="글자수 세기, 글자수 계산기, 자소서 글자수, 바이트 계산기, 원고지 매수 계산">
+<style>
+:root{--bg:#f4f6fa;--surface:#fff;--ink:#13203a;--sub:#5a6578;--line:#d9dfe9;--accent:#2457e6;--accent-ink:#fff;--warn:#c4361f;--ok:#14804a;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10151f;--surface:#18202e;--ink:#e8edf6;--sub:#9aa6ba;--line:#2b3547;--accent:#7a9cff;--accent-ink:#0c1220;--warn:#ff8a73;--ok:#59d08f;color-scheme:dark}}
+*{box-sizing:border-box}
+html{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;line-height:1.65;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+main{max-width:860px;margin:0 auto;padding:28px 16px 56px}
+h1{font-size:1.5rem;margin:0 0 4px;letter-spacing:-.02em}
+.lead{color:var(--sub);margin:0 0 20px;font-size:.95rem}
+.hero{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.big{font-size:clamp(2.6rem,10vw,4.2rem);font-weight:800;letter-spacing:-.04em;line-height:1;color:var(--accent);font-variant-numeric:tabular-nums}
+.big-label{color:var(--sub);font-size:1rem}
+textarea{width:100%;min-height:260px;resize:vertical;padding:16px;font:inherit;font-size:1rem;color:var(--ink);background:var(--surface);border:1.5px solid var(--line);border-radius:10px}
+textarea:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0}
+button{font:inherit;font-size:.92rem;padding:9px 16px;border-radius:8px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.goal{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:.92rem;color:var(--sub)}
+.goal input{width:92px;padding:8px 10px;font:inherit;border:1.5px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
+.progress{height:8px;background:var(--line);border-radius:99px;overflow:hidden;margin-bottom:6px}
+.progress i{display:block;height:100%;width:0;background:var(--ok);transition:width .15s}
+.progress.over i{background:var(--warn)}
+#goalmsg{font-size:.88rem;color:var(--sub);min-height:1.5em;margin:0 0 18px}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:0 0 36px}
+dl div{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+dt{font-size:.82rem;color:var(--sub)}
+dd{margin:2px 0 0;font-size:1.35rem;font-weight:700;font-variant-numeric:tabular-nums}
+article h2{font-size:1.15rem;margin:30px 0 8px}
+article p,article li{color:var(--sub);font-size:.95rem;max-width:68ch}
+article h3{font-size:1rem;margin:18px 0 4px}
+table{border-collapse:collapse;font-size:.9rem;margin:8px 0}
+th,td{border:1px solid var(--line);padding:6px 12px;text-align:left}
+footer{margin-top:40px;font-size:.8rem;color:var(--sub)}
+</style>
+</head>
+<body>
+<main>
+<h1>글자수 세기</h1>
+<p class="lead">자소서, 블로그, 과제 글을 붙여 넣으면 바로 세어 줍니다. 입력한 글은 이 기기 안에서만 처리되고 어디로도 전송되지 않습니다.</p>
+
+<div class="hero"><span class="big" id="big">0</span><span class="big-label">자 (공백 포함)</span></div>
+
+<textarea id="t" placeholder="여기에 글을 입력하거나 붙여 넣으세요." aria-label="글자수를 셀 텍스트"></textarea>
+
+<div class="bar">
+  <button class="primary" id="copy" type="button">복사</button>
+  <button id="trim" type="button">앞뒤 공백 정리</button>
+  <button id="clear" type="button">모두 지우기</button>
+  <label class="goal">목표 글자수 <input id="goal" type="number" min="0" inputmode="numeric" placeholder="예: 1000"></label>
+</div>
+<div class="progress" id="prog"><i id="progi"></i></div>
+<p id="goalmsg" aria-live="polite"></p>
+
+<dl>
+  <div><dt>공백 포함</dt><dd id="withsp">0</dd></div>
+  <div><dt>공백 제외</dt><dd id="nosp">0</dd></div>
+  <div><dt>바이트 (한글 2byte)</dt><dd id="b2">0</dd></div>
+  <div><dt>바이트 (UTF-8, 한글 3byte)</dt><dd id="b3">0</dd></div>
+  <div><dt>단어 수</dt><dd id="words">0</dd></div>
+  <div><dt>문장 수 (대략)</dt><dd id="sents">0</dd></div>
+  <div><dt>줄 수</dt><dd id="lines">0</dd></div>
+  <div><dt>원고지 (200자 기준, 대략)</dt><dd id="wongo">0</dd></div>
+  <div><dt>읽는 시간 (대략)</dt><dd id="read">0초</dd></div>
+</dl>
+
+<article>
+<h2>글자수 세기 사용법</h2>
+<p>위 입력창에 글을 쓰거나 붙여 넣으면 공백 포함 글자수, 공백 제외 글자수, 바이트 수, 단어·문장·줄 수가 실시간으로 계산됩니다. 목표 글자수를 입력하면 진행 정도와 남은 글자수를 보여 줍니다.</p>
+
+<h2>자주 묻는 질문</h2>
+<h3>공백 포함과 공백 제외는 어떻게 다른가요?</h3>
+<p>공백 포함은 띄어쓰기와 줄바꿈까지 모두 한 글자로 셉니다. 공백 제외는 띄어쓰기, 탭, 줄바꿈을 뺀 글자만 셉니다. 자소서나 지원서는 어느 쪽 기준인지 항목 안내를 꼭 확인하세요.</p>
+
+<h3>자소서 바이트는 왜 사이트마다 다르게 나오나요?</h3>
+<p>채용 사이트는 한글을 2byte(EUC-KR 방식)로 세는 곳과 3byte(UTF-8 방식)로 세는 곳이 있습니다. 이 도구는 두 방식을 모두 보여 줍니다. 한글 2byte 기준에서는 영문·숫자·공백을 1byte, 한글과 특수문자를 2byte, 줄바꿈을 2byte로 계산합니다. 줄바꿈 처리는 사이트마다 달라서 제출 화면의 실제 카운터와 몇 바이트 차이가 날 수 있습니다.</p>
+
+<h3>원고지 매수는 어떻게 계산하나요?</h3>
+<p>공백 포함 글자수를 200으로 나눠 올림한 값입니다. 실제 원고지는 문단이 바뀔 때 남는 칸을 비워 두는 등 규칙이 있어서 정확한 매수와 다를 수 있으니, 대략적인 분량을 가늠하는 용도로 사용하세요.</p>
+
+<h3>읽는 시간은 어떤 기준인가요?</h3>
+<p>한국어 성인의 평균 읽기 속도를 분당 약 500자로 보고 계산한 추정치입니다. 글의 난이도와 개인에 따라 달라집니다.</p>
+
+<h2>글자수 기준 참고</h2>
+<table>
+<tr><th>글의 종류</th><th>흔한 분량</th></tr>
+<tr><td>학교 수행평가 소감문</td><td>500~1,000자</td></tr>
+<tr><td>자기소개서 문항 1개</td><td>500~1,500자</td></tr>
+<tr><td>블로그 글</td><td>1,500~3,000자</td></tr>
+</table>
+<p>위 표는 일반적인 예시이며, 실제 분량은 제출처의 안내를 따르세요.</p>
+</article>
+<footer>이 도구는 브라우저에서만 동작하며 입력한 글을 저장하거나 전송하지 않습니다.</footer>
+</main>
+
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var t=$("t"),goal=$("goal");
+  var seg=(typeof Intl!=="undefined"&&Intl.Segmenter)?new Intl.Segmenter("ko",{granularity:"grapheme"}):null;
+  function len(s){return seg?Array.from(seg.segment(s)).length:Array.from(s).length}
+  function fmt(n){return n.toLocaleString("ko-KR")}
+  function bytes2(s){
+    var n=0;
+    for(var ch of s){
+      if(ch==="\n"){n+=2}else if(ch==="\r"){}else if(ch.charCodeAt(0)<128){n+=1}else{n+=2}
+    }
+    return n;
+  }
+  function bytes3(s){return new TextEncoder().encode(s.replace(/\r/g,"")).length}
+  function update(){
+    var s=t.value.replace(/\r\n?/g,"\n");
+    var withsp=len(s);
+    var nosp=len(s.replace(/\s/g,""));
+    var trimmed=s.trim();
+    var words=trimmed?trimmed.split(/\s+/).length:0;
+    var sents=trimmed?(trimmed.match(/[^.!?。…\n]+[.!?。…]*/g)||[]).filter(function(x){return x.trim()}).length:0;
+    var lines=s?s.split("\n").length:0;
+    var wongo=Math.ceil(withsp/200);
+    var secs=Math.round(nosp/500*60);
+    $("big").textContent=fmt(withsp);
+    $("withsp").textContent=fmt(withsp);
+    $("nosp").textContent=fmt(nosp);
+    $("b2").textContent=fmt(bytes2(s));
+    $("b3").textContent=fmt(bytes3(s));
+    $("words").textContent=fmt(words);
+    $("sents").textContent=fmt(sents);
+    $("lines").textContent=fmt(lines);
+    $("wongo").textContent=fmt(wongo)+"매";
+    $("read").textContent=secs<60?secs+"초":Math.floor(secs/60)+"분 "+(secs%60)+"초";
+    var g=parseInt(goal.value,10);
+    var prog=$("prog"),msg=$("goalmsg");
+    if(g>0){
+      var pct=Math.min(100,withsp/g*100);
+      $("progi").style.width=pct+"%";
+      if(withsp>g){prog.classList.add("over");msg.textContent="목표보다 "+fmt(withsp-g)+"자 많습니다. (공백 포함 기준)"}
+      else{prog.classList.remove("over");msg.textContent="목표까지 "+fmt(g-withsp)+"자 남았습니다. (공백 포함 기준)"}
+    }else{$("progi").style.width="0";prog.classList.remove("over");msg.textContent=""}
+  }
+  t.addEventListener("input",update);
+  goal.addEventListener("input",update);
+  $("clear").addEventListener("click",function(){t.value="";update();t.focus()});
+  $("trim").addEventListener("click",function(){t.value=t.value.trim();update()});
+  $("copy").addEventListener("click",function(){
+    var b=$("copy");
+    function done(m){b.textContent=m;setTimeout(function(){b.textContent="복사"},1200)}
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      navigator.clipboard.writeText(t.value).then(function(){done("복사됨")},function(){t.select();done("직접 복사하세요")});
+    }else{t.select();done("직접 복사하세요")}
+  });
+  update();
+})();
+</script>
+</body>
+</html>
